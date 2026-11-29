@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control Assurance Engine — Northwind Freight Systems</title>
+<style>
+  .viz-root, body {
+    color-scheme: light;
+    --surface-1: #ffffff;
+    --surface-2: #f7f7f5;
+    --border: #e3e3e0;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --good: #008a17;
+    --warning: #f2a600;
+    --serious: #f47230;
+    --critical: #ec4647;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root,
+    :root:where(:not([data-theme="light"])) body {
+      color-scheme: dark;
+      --surface-1: #191919;
+      --surface-2: #232323;
+      --border: #363636;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --good: #0aac23;
+      --warning: #d28e05;
+      --serious: #e76624;
+      --critical: #eb6263;
+    }
+  }
+  :root[data-theme="dark"] .viz-root, :root[data-theme="dark"] body {
+    color-scheme: dark;
+    --surface-1: #191919;
+    --surface-2: #232323;
+    --border: #363636;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --good: #0aac23;
+    --warning: #d28e05;
+    --serious: #e76624;
+    --critical: #eb6263;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--surface-2);
+    color: var(--text-primary);
+    font: 15px/1.55 ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 72px; }
+
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--text-secondary); font-size: 14px; margin: 0; }
+  .toggle {
+    background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);
+    border-radius: 8px; padding: 7px 13px; font-size: 13px; cursor: pointer;
+  }
+
+  .banner {
+    margin: 20px 0 0; padding: 11px 14px; border-radius: 8px;
+    background: var(--surface-1); border: 1px solid var(--border);
+    color: var(--text-secondary); font-size: 13px;
+  }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px,1fr)); gap: 12px; margin: 20px 0 8px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .tile .label { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; }
+  .tile .value { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .tile .note { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
+
+  section { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; margin-top: 16px; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  .lede { color: var(--text-secondary); font-size: 13.5px; margin: 0 0 18px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px;
+       text-transform: uppercase; letter-spacing: .04em; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .pill::before { content: "● "; }
+  .p-crit { background: color-mix(in srgb, var(--critical) 14%, transparent); color: var(--critical); }
+  .p-high { background: color-mix(in srgb, var(--serious) 16%, transparent); color: var(--serious); }
+  .p-mod  { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
+  .p-low  { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+
+  .legend { display: flex; gap: 18px; align-items: center; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 14px; }
+  .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .tick { font-size: 11px; fill: var(--text-secondary); }
+  .barlabel { font-size: 11px; fill: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .axis { stroke: var(--border); stroke-width: 1; }
+  .grid { stroke: var(--border); stroke-width: 1; opacity: .55; }
+
+  details { margin-top: 10px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+  .foot { color: var(--text-secondary); font-size: 12.5px; margin-top: 28px; }
+  .bar-g rect { transition: opacity .12s; }
+  .bar-g:hover rect { opacity: .78; }
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+
+<header>
+  <div>
+    <h1 id="org">Control Assurance Engine</h1>
+    <p class="sub" id="scope"></p>
+  </div>
+  <button class="toggle" id="themeBtn" type="button">Dark mode</button>
+</header>
+
+<div class="banner" id="banner"></div>
+
+<div class="tiles" id="tiles"></div>
+
+<section>
+  <h2>Inherent vs residual risk by control</h2>
+  <p class="lede">Inherent risk is impact × likelihood with no control credit. Residual applies the measured
+     effectiveness of each control, capped at an 80% reduction — nothing drives residual risk to zero.</p>
+  <div class="legend">
+    <span><span class="swatch" style="background:var(--series-1)"></span>Inherent</span>
+    <span><span class="swatch" style="background:var(--series-2)"></span>Residual</span>
+  </div>
+  <div id="riskChart"></div>
+</section>
+
+<section>
+  <h2>What tuning the checks was worth</h2>
+  <p class="lede">Five controls have a benign pattern that looks identical to a failure. The naive check
+     flags both; the tuned check adds one condition. Measured against the same ground truth.</p>
+  <div class="legend">
+    <span><span class="swatch" style="background:var(--series-1)"></span>Naive alerts</span>
+    <span><span class="swatch" style="background:var(--series-2)"></span>Tuned alerts</span>
+    <span>Shaded portion of each bar = false positives</span>
+  </div>
+  <div id="naiveChart"></div>
+  <table id="naiveTable" style="margin-top:18px"></table>
+</section>
+
+<section>
+  <h2>Control assessment</h2>
+  <p class="lede">Ten NIST CSF 2.0 subcategories, cross-mapped to SP 800-53 Rev 5 and ISO/IEC 27001:2022.</p>
+  <div style="overflow-x:auto"><table id="controlTable"></table></div>
+</section>
+
+<section>
+  <h2>Risk register</h2>
+  <p class="lede">Ranked by residual risk. Each entry states the business consequence, not the technical condition.</p>
+  <div id="register"></div>
+</section>
+
+<section>
+  <h2>Plan of Action &amp; Milestones</h2>
+  <p class="lede">One item per failing control, with an owner, a remediation, dated milestones and a scheduled
+     completion derived from the control's SLA.</p>
+  <div id="poam"></div>
+</section>
+
+<p class="foot" id="foot"></p>
+
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const A = window.ASSESSMENT;
+  const S = A.summary;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+  // ---- theme toggle -------------------------------------------------
+  const btn = $('themeBtn');
+  btn.addEventListener('click', () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+    btn.textContent = dark ? 'Dark mode' : 'Light mode';
+    draw();
+  });
+
+  // ---- header -------------------------------------------------------
+  $('org').textContent = 'Control Assurance Engine — ' + S.organization;
+  $('scope').textContent =
+    `${S.controls_assessed} controls · ${S.items_tested.toLocaleString()} items tested · as of ${S.as_of}`;
+  $('banner').innerHTML =
+    'Synthetic evidence for a fictional company. Every control failure is planted and labeled, so each '
+    + 'check is scored for precision and recall rather than assumed correct. '
+    + `Current checks: <strong>precision ${S.validation.precision}, recall ${S.validation.recall}</strong> `
+    + `against ${S.validation.planted} planted findings.`;
+
+  // ---- tiles --------------------------------------------------------
+  const nc = S.naive_comparison;
+  const tiles = [
+    ['Findings', S.findings, `across ${S.items_tested.toLocaleString()} items`],
+    ['Controls satisfied', `${S.controls_satisfied}/${S.controls_assessed}`, 'zero findings required'],
+    ['Residual risk', S.residual_risk_total, `from ${S.inherent_risk_total} inherent (−${S.risk_reduction_pct}%)`],
+    ['POA&M items', S.poam_items, 'open, with owners and dates'],
+    ['False positives removed', nc.naive_false_positives - nc.tuned_false_positives,
+     `${Math.round(nc.naive_precision*100)}% → ${Math.round(nc.tuned_precision*100)}% precision`],
+  ];
+  $('tiles').innerHTML = tiles.map(([l,v,n]) =>
+    `<div class="tile"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div>`
+    + `<div class="note">${esc(n)}</div></div>`).join('');
+
+  // ---- helpers ------------------------------------------------------
+  const cssv = (n) => getComputedStyle(document.body).getPropertyValue(n).trim();
+  const pill = (b) => {
+    const k = {Critical:'p-crit', High:'p-high', Moderate:'p-mod', Low:'p-low'}[b] || 'p-mod';
+    return `<span class="pill ${k}">${esc(b)}</span>`;
+  };
+
+  // ---- chart 1: grouped horizontal bars -----------------------------
+  function riskChart() {
+    const rows = A.controls.slice().sort((a,b) => b.residual_risk - a.residual_risk);
+    const s1 = cssv('--series-1'), s2 = cssv('--series-2'), surf = cssv('--surface-1');
+    const padL = 78, padR = 46, padT = 8, rowH = 38, barH = 13, gap = 2;
+    const W = 860, H = padT + rows.length * rowH + 26;
+    const max = Math.max(...rows.map(r => r.inherent_risk));
+    const x = v => padL + (v / max) * (W - padL - padR);
+
+    let g = '';
+    // gridlines
+    for (let t = 0; t <= max; t += 5) {
+      g += `<line class="grid" x1="${x(t)}" y1="${padT}" x2="${x(t)}" y2="${padT + rows.length*rowH}"/>`
+         + `<text class="tick" x="${x(t)}" y="${padT + rows.length*rowH + 16}" text-anchor="middle">${t}</text>`;
+    }
+    rows.forEach((r, i) => {
+      const yTop = padT + i * rowH + 4;
+      const y2 = yTop + barH + gap;
+      g += `<g class="bar-g"><title>${esc(r.control_id)} — ${esc(r.title)}
+Inherent ${r.inherent_risk} (${r.inherent_band}) · Residual ${r.residual_risk} (${r.residual_band})
+${r.failed} of ${r.population} items failed · effectiveness ${r.effectiveness_pct}%</title>`
+        + `<text class="barlabel" x="${padL - 10}" y="${yTop + barH + 2}" text-anchor="end">${esc(r.control_id)}</text>`
+        + `<rect x="${padL}" y="${yTop}" width="${Math.max(2, x(r.inherent_risk)-padL)}" height="${barH}" rx="4" fill="${s1}" stroke="${surf}" stroke-width="2"/>`
+        + `<text class="barlabel" x="${x(r.inherent_risk)+6}" y="${yTop + barH - 2}">${r.inherent_risk}</text>`
+        + `<rect x="${padL}" y="${y2}" width="${Math.max(2, x(r.residual_risk)-padL)}" height="${barH}" rx="4" fill="${s2}" stroke="${surf}" stroke-width="2"/>`
+        + `<text class="barlabel" x="${x(r.residual_risk)+6}" y="${y2 + barH - 2}">${r.residual_risk}</text>`
+        + `</g>`;
+    });
+    g += `<line class="axis" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + rows.length*rowH}"/>`;
+    $('riskChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Inherent versus residual risk by control">${g}</svg>`;
+  }
+
+  // ---- chart 2: naive vs tuned --------------------------------------
+  function naiveChart() {
+    const rows = A.naive_comparison;
+    const s1 = cssv('--series-1'), s2 = cssv('--series-2'), surf = cssv('--surface-1');
+    const padL = 78, padR = 168, padT = 8, rowH = 40, barH = 14, gap = 2;
+    const W = 860, H = padT + rows.length * rowH + 26;
+    const max = Math.max(...rows.map(r => r.naive_alerts));
+    const x = v => padL + (v / max) * (W - padL - padR);
+
+    let g = '';
+    for (let t = 0; t <= max; t += 5) {
+      g += `<line class="grid" x1="${x(t)}" y1="${padT}" x2="${x(t)}" y2="${padT + rows.length*rowH}"/>`
+         + `<text class="tick" x="${x(t)}" y="${padT + rows.length*rowH + 16}" text-anchor="middle">${t}</text>`;
+    }
+    rows.forEach((r, i) => {
+      const yTop = padT + i * rowH + 4, y2 = yTop + barH + gap;
+      const tp = r.naive_alerts - r.naive_false_positives;
+      g += `<g class="bar-g"><title>${esc(r.control_id)}
+Naive: ${r.naive_alerts} alerts, ${r.naive_false_positives} false positives (precision ${r.naive_precision})
+Tuned: ${r.tuned_alerts} alerts, ${r.tuned_false_positives} false positives (precision ${r.tuned_precision})</title>`
+        + `<text class="barlabel" x="${padL - 10}" y="${yTop + barH + 2}" text-anchor="end">${esc(r.control_id)}</text>`
+        + `<rect x="${padL}" y="${yTop}" width="${Math.max(2, x(r.naive_alerts)-padL)}" height="${barH}" rx="4" fill="${s1}" opacity="0.32" stroke="${surf}" stroke-width="2"/>`
+        + `<rect x="${padL}" y="${yTop}" width="${Math.max(2, x(tp)-padL)}" height="${barH}" rx="4" fill="${s1}" stroke="${surf}" stroke-width="2"/>`
+        + `<text class="barlabel" x="${x(r.naive_alerts)+6}" y="${yTop + barH - 2}">${r.naive_alerts} (${r.naive_false_positives} FP)</text>`
+        + `<rect x="${padL}" y="${y2}" width="${Math.max(2, x(r.tuned_alerts)-padL)}" height="${barH}" rx="4" fill="${s2}" stroke="${surf}" stroke-width="2"/>`
+        + `<text class="barlabel" x="${x(r.tuned_alerts)+6}" y="${y2 + barH - 2}">${r.tuned_alerts} (0 FP)</text>`
+        + `</g>`;
+    });
+    g += `<line class="axis" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + rows.length*rowH}"/>`;
+    $('naiveChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Naive versus tuned alert counts by control">${g}</svg>`;
+
+    $('naiveTable').innerHTML =
+      '<thead><tr><th>Control</th><th class="num">Naive</th><th class="num">FP</th>'
+      + '<th class="num">Tuned</th><th class="num">FP</th><th>Condition the naive check omits</th></tr></thead><tbody>'
+      + rows.map(r => `<tr><td><code>${esc(r.control_id)}</code></td>`
+        + `<td class="num">${r.naive_alerts}</td><td class="num">${r.naive_false_positives}</td>`
+        + `<td class="num">${r.tuned_alerts}</td><td class="num">${r.tuned_false_positives}</td>`
+        + `<td>${esc(r.condition_added)}</td></tr>`).join('')
+      + '</tbody>';
+  }
+
+  // ---- control table -------------------------------------------------
+  function controlTable() {
+    $('controlTable').innerHTML =
+      '<thead><tr><th>Control</th><th>Title</th><th>Status</th><th class="num">Failed/Tested</th>'
+      + '<th class="num">Effectiveness</th><th>800-53</th><th>ISO 27001</th><th>Residual</th></tr></thead><tbody>'
+      + A.controls.map(r => `<tr>`
+        + `<td><code>${esc(r.control_id)}</code><div style="color:var(--text-secondary);font-size:11.5px">${esc(r.function)}</div></td>`
+        + `<td>${esc(r.title)}</td>`
+        + `<td>${esc(r.status)}</td>`
+        + `<td class="num">${r.failed}/${r.population}</td>`
+        + `<td class="num">${r.effectiveness_pct}%</td>`
+        + `<td><code>${r.nist_800_53.map(esc).join(', ')}</code></td>`
+        + `<td><code>${r.iso_27001.map(esc).join(', ')}</code></td>`
+        + `<td>${pill(r.residual_band)}</td></tr>`).join('')
+      + '</tbody>';
+  }
+
+  // ---- risk register --------------------------------------------------
+  function register() {
+    $('register').innerHTML =
+      '<table><thead><tr><th>ID</th><th>Risk</th><th class="num">Inherent</th>'
+      + '<th class="num">Residual</th><th>Owner</th></tr></thead><tbody>'
+      + A.risk_register.map(r => `<tr>`
+        + `<td><code>${esc(r.risk_id)}</code></td>`
+        + `<td>${esc(r.risk_statement)}</td>`
+        + `<td class="num">${r.inherent_risk} ${pill(r.inherent_band)}</td>`
+        + `<td class="num">${r.residual_risk} ${pill(r.residual_band)}</td>`
+        + `<td>${esc(r.owner)}</td></tr>`).join('')
+      + '</tbody></table>';
+  }
+
+  // ---- poam -----------------------------------------------------------
+  function poam() {
+    $('poam').innerHTML = A.poam.map(p => `
+      <div style="border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+          <strong><code>${esc(p.poam_id)}</code> &nbsp;${esc(p.weakness)}</strong>
+          ${pill(p.severity)}
+        </div>
+        <div style="color:var(--text-secondary);font-size:13px;margin-top:4px">${esc(p.weakness_detail)}
+          Owner: ${esc(p.owner)} · due ${esc(p.scheduled_completion)}</div>
+        <div style="margin-top:8px;font-size:13.5px">${esc(p.remediation)}</div>
+        <details><summary>Milestones and examples</summary>
+          <ul style="font-size:13px;margin:8px 0 0;padding-left:20px">
+            ${p.milestones.map(m => `<li>${esc(m.date)} — ${esc(m.milestone)}</li>`).join('')}
+          </ul>
+          <div style="font-size:12.5px;color:var(--text-secondary);margin-top:6px">
+            Examples: ${p.example_entities.map(esc).join(' · ')}</div>
+        </details>
+      </div>`).join('');
+  }
+
+  function draw() { riskChart(); naiveChart(); }
+
+  draw(); controlTable(); register(); poam();
+  $('foot').textContent =
+    `Generated by src/run.py · seed-pinned synthetic evidence · all IPs from reserved ranges `
+    + `(RFC 5737, RFC 2544, RFC 6598). No real organization, person or host is implicated.`;
+})();
+</script>
+</body>
+</html>
